@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ふわっと掲示板</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --pink:    #f9a8d4;
+      --violet:  #c4b5fd;
+      --mint:    #86efac;
+      --peach:   #fdba74;
+      --sky:     #7dd3fc;
+      --yellow:  #fde68a;
+
+      --pink-soft:   #fdf2f8;
+      --violet-soft: #f5f3ff;
+      --mint-soft:   #f0fdf4;
+      --peach-soft:  #fff7ed;
+      --sky-soft:    #f0f9ff;
+      --yellow-soft: #fffbeb;
+
+      --text:    #3b3056;
+      --muted:   #a89dc0;
+      --surface: #faf8ff;
+    }
+
+    /* ── Page background ── */
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Hiragino Maru Gothic Pro', 'Hiragino Sans', 'Meiryo', sans-serif;
+      background: var(--surface);
+      color: var(--text);
+      min-height: 100vh;
+      /* Soft dot pattern */
+      background-image:
+        radial-gradient(circle at 20% 10%, rgba(249,168,212,0.18) 0%, transparent 45%),
+        radial-gradient(circle at 80% 20%, rgba(196,181,253,0.18) 0%, transparent 45%),
+        radial-gradient(circle at 50% 90%, rgba(134,239,172,0.15) 0%, transparent 45%);
+      background-attachment: fixed;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: rgba(255,255,255,0.75);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(196,181,253,0.25);
+      padding: 0 24px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .header img { height: 42px; }
+    .header-tagline {
+      font-size: 0.75rem;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+
+    /* ── Main ── */
+    main {
+      max-width: 700px;
+      margin: 0 auto;
+      padding: 36px 20px 60px;
+    }
+
+    /* ── Welcome banner ── */
+    .welcome {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .welcome h1 {
+      font-size: 1.5rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #f472b6, #a78bfa, #34d399);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 6px;
+    }
+    .welcome p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* ── Post form ── */
+    .post-form {
+      background: rgba(255,255,255,0.85);
+      border: 1.5px solid rgba(196,181,253,0.35);
+      border-radius: 28px;
+      padding: 26px 24px;
+      margin-bottom: 32px;
+      box-shadow:
+        0 2px 20px rgba(196,181,253,0.15),
+        0 1px 4px rgba(249,168,212,0.1);
+      transition: box-shadow 0.3s;
+    }
+    .post-form:focus-within {
+      box-shadow:
+        0 4px 32px rgba(196,181,253,0.25),
+        0 1px 4px rgba(249,168,212,0.15);
+    }
+
+    .form-label-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .form-label-top span {
+      font-size: 1.1rem;
+    }
+    .form-label-top p {
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+    .form-label-top strong {
+      display: block;
+      font-size: 0.98rem;
+      color: var(--text);
+    }
+
+    /* inputs */
+    .f { margin-bottom: 12px; }
+    .f label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+      letter-spacing: 0.04em;
+    }
+    .f input, .f textarea, .f select {
+      width: 100%;
+      padding: 11px 16px;
+      border: 1.5px solid rgba(196,181,253,0.4);
+      border-radius: 16px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      color: var(--text);
+      background: rgba(255,255,255,0.8);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .f input:focus, .f textarea:focus, .f select:focus {
+      outline: none;
+      border-color: #c4b5fd;
+      box-shadow: 0 0 0 4px rgba(196,181,253,0.15);
+      background: white;
+    }
+    .f input::placeholder, .f textarea::placeholder {
+      color: #c4b5fd;
+      opacity: 0.7;
+    }
+    .f textarea {
+      resize: vertical;
+      min-height: 88px;
+      line-height: 1.65;
+    }
+
+    .f-row { display: flex; gap: 10px; }
+    .f-row .f { flex: 1; }
+
+    .f-footer {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 3px;
+    }
+    .char-count {
+      font-size: 0.7rem;
+      color: var(--muted);
+      transition: color 0.2s;
+    }
+    .char-count.warn { color: #f59e0b; }
+    .char-count.over { color: #f87171; }
+
+    /* submit row */
+    .submit-row {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 12px;
+      padding-top: 6px;
+    }
+    .submit-hint { font-size: 0.75rem; color: var(--muted); }
+
+    /* ── Buttons ── */
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 999px;
+      font-family: inherit;
+      font-weight: 700;
+      transition: all 0.18s;
+    }
+    button:active { transform: scale(0.96); }
+
+    .btn-submit {
+      background: linear-gradient(135deg, #f472b6, #a78bfa);
+      color: white;
+      padding: 12px 30px;
+      font-size: 0.92rem;
+      box-shadow: 0 3px 12px rgba(167,139,250,0.35);
+      letter-spacing: 0.03em;
+    }
+    .btn-submit:hover {
+      box-shadow: 0 5px 18px rgba(167,139,250,0.45);
+      transform: translateY(-1px);
+    }
+
+    /* ── Filter bar ── */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .post-count-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .post-count-label b { color: #a78bfa; font-weight: 800; }
+
+    .filter-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .chip {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1.5px solid transparent;
+      transition: all 0.18s;
+      background: rgba(255,255,255,0.8);
+      color: var(--muted);
+      border-color: rgba(196,181,253,0.3);
+      font-family: inherit;
+    }
+    .chip:hover { border-color: #c4b5fd; color: var(--text); }
+    .chip.active {
+      background: linear-gradient(135deg, #f472b6, #a78bfa);
+      color: white;
+      border-color: transparent;
+      box-shadow: 0 2px 8px rgba(167,139,250,0.3);
+    }
+
+    .search-wrap {
+      position: relative;
+    }
+    .search-wrap input {
+      padding: 8px 14px 8px 34px;
+      border: 1.5px solid rgba(196,181,253,0.35);
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      color: var(--text);
+      background: rgba(255,255,255,0.85);
+      width: 160px;
+      transition: border-color 0.18s, width 0.22s;
+    }
+    .search-wrap input:focus {
+      outline: none;
+      border-color: #c4b5fd;
+      width: 200px;
+      background: white;
+    }
+    .search-wrap input::placeholder { color: #c4b5fd; opacity: 0.8; }
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 0.78rem;
+      pointer-events: none;
+    }
+
+    /* ── Post cards ── */
+    #post-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      border-radius: 24px;
+      padding: 20px 22px;
+      animation: floatIn 0.28s cubic-bezier(.34,1.56,.64,1) both;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+    }
+    @keyframes floatIn {
+      from { opacity: 0; transform: translateY(14px) scale(0.97); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    /* Category card colors */
+    .card-一般    { background: #f5f3ff; box-shadow: 0 2px 16px rgba(167,139,250,0.13); }
+    .card-質問    { background: #fffbeb; box-shadow: 0 2px 16px rgba(253,186,74,0.13); }
+    .card-雑談    { background: #f0fdf4; box-shadow: 0 2px 16px rgba(134,239,172,0.15); }
+    .card-お知らせ { background: #fff7ed; box-shadow: 0 2px 16px rgba(253,186,74,0.13); }
+    .card-その他  { background: #fdf2f8; box-shadow: 0 2px 16px rgba(249,168,212,0.15); }
+
+    .card:hover.card-一般    { box-shadow: 0 6px 24px rgba(167,139,250,0.22); }
+    .card:hover.card-質問    { box-shadow: 0 6px 24px rgba(253,186,74,0.22); }
+    .card:hover.card-雑談    { box-shadow: 0 6px 24px rgba(134,239,172,0.22); }
+    .card:hover.card-お知らせ { box-shadow: 0 6px 24px rgba(253,186,74,0.22); }
+    .card:hover.card-その他  { box-shadow: 0 6px 24px rgba(249,168,212,0.22); }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .card-left { flex: 1; min-width: 0; }
+
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    /* Category pill */
+    .cat-pill {
+      display: inline-flex;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill-一般    { background: #ede9fe; color: #6d28d9; }
+    .pill-質問    { background: #fef3c7; color: #92400e; }
+    .pill-雑談    { background: #d1fae5; color: #065f46; }
+    .pill-お知らせ { background: #ffedd5; color: #9a3412; }
+    .pill-その他  { background: #fce7f3; color: #9d174d; }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.73rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .card-meta .author { font-weight: 700; color: #a78bfa; }
+    .card-meta .edited { font-style: italic; }
+
+    /* Action buttons */
+    .card-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .btn-tiny {
+      padding: 5px 12px;
+      font-size: 0.74rem;
+      border-radius: 999px;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s;
+    }
+    .btn-tiny:active { transform: scale(0.94); }
+    .btn-edit-t  { background: rgba(196,181,253,0.25); color: #7c3aed; }
+    .btn-edit-t:hover { background: rgba(196,181,253,0.45); }
+    .btn-del-t   { background: rgba(249,168,212,0.25); color: #be185d; }
+    .btn-del-t:hover { background: rgba(249,168,212,0.45); }
+
+    /* Post body */
+    .card-body {
+      font-size: 0.9rem;
+      line-height: 1.75;
+      color: #5b4e7a;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* ── Empty state ── */
+    .empty {
+      text-align: center;
+      padding: 56px 20px;
+      color: var(--muted);
+    }
+    .empty .e-art { font-size: 3.2rem; margin-bottom: 14px; animation: bob 2.5s ease-in-out infinite; }
+    @keyframes bob {
+      0%, 100% { transform: translateY(0); }
+      50%       { transform: translateY(-8px); }
+    }
+    .empty p { font-size: 0.9rem; line-height: 1.8; }
+
+    /* ── Edit Modal ── */
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(59,48,86,0.4);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .overlay.open { display: flex; }
+
+    .modal {
+      background: white;
+      border-radius: 28px;
+      padding: 28px 26px;
+      width: min(540px, 100%);
+      box-shadow: 0 12px 48px rgba(167,139,250,0.2), 0 2px 8px rgba(0,0,0,0.08);
+      animation: popIn 0.22s cubic-bezier(.34,1.56,.64,1);
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.92) translateY(10px); }
+      to   { opacity: 1; transform: none; }
+    }
+    .modal-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .btn-cancel-m {
+      padding: 11px 22px;
+      font-size: 0.88rem;
+      background: rgba(196,181,253,0.15);
+      color: var(--muted);
+      border-radius: 999px;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+    }
+    .btn-cancel-m:hover { background: rgba(196,181,253,0.25); }
+    .btn-save-m {
+      padding: 11px 26px;
+      font-size: 0.88rem;
+      background: linear-gradient(135deg, #f472b6, #a78bfa);
+      color: white;
+      border-radius: 999px;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      box-shadow: 0 3px 10px rgba(167,139,250,0.3);
+    }
+    .btn-save-m:hover { opacity: 0.88; }
+
+    /* ── Delete Confirm ── */
+    .del-dialog {
+      background: white;
+      border-radius: 28px;
+      padding: 36px 28px;
+      width: min(380px, 100%);
+      text-align: center;
+      box-shadow: 0 12px 48px rgba(249,168,212,0.2), 0 2px 8px rgba(0,0,0,0.08);
+      animation: popIn 0.22s cubic-bezier(.34,1.56,.64,1);
+    }
+    .del-dialog .d-icon { font-size: 3rem; margin-bottom: 12px; }
+    .del-dialog h3 { font-size: 1rem; font-weight: 800; color: var(--text); margin-bottom: 8px; }
+    .del-dialog p { font-size: 0.83rem; color: var(--muted); line-height: 1.6; margin-bottom: 24px; }
+    .del-actions { display: flex; gap: 10px; justify-content: center; }
+    .btn-del-confirm {
+      padding: 11px 24px;
+      font-size: 0.88rem;
+      background: linear-gradient(135deg, #f472b6, #fb7185);
+      color: white;
+      border-radius: 999px;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      box-shadow: 0 3px 10px rgba(249,168,212,0.4);
+    }
+    .btn-del-confirm:hover { opacity: 0.88; }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(24px);
+      padding: 12px 28px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: white;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.3s cubic-bezier(.34,1.56,.64,1);
+      z-index: 300;
+      white-space: nowrap;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    #toast.ok  { background: linear-gradient(135deg, #34d399, #06b6d4); box-shadow: 0 4px 16px rgba(52,211,153,0.35); }
+    #toast.err { background: linear-gradient(135deg, #f472b6, #fb7185); box-shadow: 0 4px 16px rgba(244,114,182,0.35); }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      padding: 24px 16px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="header">
+  <img src="logo.svg" alt="ふわっと掲示板">
+  <span class="header-tagline">気軽につぶやいてみよう ✦</span>
+</header>
+
+<main>
+
+  <!-- Welcome -->
+  <div class="welcome">
+    <h1>✦ ふわっと掲示板 ✦</h1>
+    <p>気になること、今日のひとこと、なんでも書いてみよう。<br>いつでも気軽にどうぞ 🌸</p>
+  </div>
+
+  <!-- Post form -->
+  <div class="post-form">
+    <div class="form-label-top">
+      <span>💌</span>
+      <div>
+        <strong>なにか書いてみる？</strong>
+        <p>ひとことでも、長文でも、どちらでもOK</p>
+      </div>
+    </div>
+
+    <div class="f">
+      <label>タイトル ✦</label>
+      <input type="text" id="f-title" placeholder="タイトルをつけてみよう" maxlength="100"
+             oninput="counter('f-title','cc-title',100)">
+      <div class="f-footer"><span class="char-count" id="cc-title">0 / 100</span></div>
+    </div>
+
+    <div class="f-row">
+      <div class="f">
+        <label>なまえ</label>
+        <input type="text" id="f-author" placeholder="なまえ（省略OK）" maxlength="30">
+      </div>
+      <div class="f">
+        <label>カテゴリ</label>
+        <select id="f-cat">
+          <option value="一般">💬 一般</option>
+          <option value="質問">❓ 質問</option>
+          <option value="雑談">☕ 雑談</option>
+          <option value="お知らせ">📢 お知らせ</option>
+          <option value="その他">🌸 その他</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="f">
+      <label>内容 ✦</label>
+      <textarea id="f-body" placeholder="ここに書いてみよう…" maxlength="2000"
+                oninput="counter('f-body','cc-body',2000)"></textarea>
+      <div class="f-footer"><span class="char-count" id="cc-body">0 / 2000</span></div>
+    </div>
+
+    <div class="submit-row">
+      <span class="submit-hint">投稿はいつでも編集・削除できるよ</span>
+      <button class="btn-submit" onclick="submitPost()">投稿する ✦</button>
+    </div>
+  </div>
+
+  <!-- Filter bar -->
+  <div class="filter-bar">
+    <p class="post-count-label">みんなの投稿 <b id="post-count">0</b> 件</p>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <div class="filter-chips" id="chip-wrap">
+        <button class="chip active" data-cat="" onclick="setChip(this,'')">すべて</button>
+        <button class="chip" data-cat="一般"    onclick="setChip(this,'一般')">💬 一般</button>
+        <button class="chip" data-cat="質問"    onclick="setChip(this,'質問')">❓ 質問</button>
+        <button class="chip" data-cat="雑談"    onclick="setChip(this,'雑談')">☕ 雑談</button>
+        <button class="chip" data-cat="お知らせ" onclick="setChip(this,'お知らせ')">📢 お知らせ</button>
+        <button class="chip" data-cat="その他"  onclick="setChip(this,'その他')">🌸 その他</button>
+      </div>
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="search" placeholder="キーワード検索" oninput="render()">
+      </div>
+    </div>
+  </div>
+
+  <!-- Post list -->
+  <div id="post-list"></div>
+
+</main>
+
+<footer>ふわっと掲示板 🌸 データはこのブラウザに保存されています</footer>
+
+<!-- Edit modal -->
+<div class="overlay" id="ov-edit">
+  <div class="modal">
+    <div class="modal-title">✏️ 投稿を編集</div>
+    <div class="f">
+      <label>タイトル</label>
+      <input type="text" id="e-title" maxlength="100">
+    </div>
+    <div class="f-row">
+      <div class="f">
+        <label>なまえ</label>
+        <input type="text" id="e-author" maxlength="30">
+      </div>
+      <div class="f">
+        <label>カテゴリ</label>
+        <select id="e-cat">
+          <option value="一般">💬 一般</option>
+          <option value="質問">❓ 質問</option>
+          <option value="雑談">☕ 雑談</option>
+          <option value="お知らせ">📢 お知らせ</option>
+          <option value="その他">🌸 その他</option>
+        </select>
+      </div>
+    </div>
+    <div class="f">
+      <label>内容</label>
+      <textarea id="e-body" maxlength="2000" style="min-height:110px"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel-m" onclick="closeAll()">やめる</button>
+      <button class="btn-save-m"   onclick="saveEdit()">保存する ✦</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete confirm -->
+<div class="overlay" id="ov-del">
+  <div class="del-dialog">
+    <div class="d-icon">🌸</div>
+    <h3>この投稿を削除しますか？</h3>
+    <p>削除したら戻せないよ。<br>本当に消しちゃう？</p>
+    <div class="del-actions">
+      <button class="btn-cancel-m" onclick="closeAll()">やめとく</button>
+      <button class="btn-del-confirm" onclick="execDelete()">消す</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  /* ─── Data ─── */
+  const KEY = 'fuwatto_v1';
+  let posts = [];
+  let editId = null, delId = null;
+  let filterCat = '';
+
+  const load = () => { try { posts = JSON.parse(localStorage.getItem(KEY)) || []; } catch { posts = []; } };
+  const save = () => localStorage.setItem(KEY, JSON.stringify(posts));
+  const uid  = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const esc  = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const fmt  = iso => {
+    const d = new Date(iso);
+    const p = n => String(n).padStart(2,'0');
+    return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  };
+
+  /* ─── Counter ─── */
+  function counter(fid, cid, max) {
+    const n = document.getElementById(fid).value.length;
+    const el = document.getElementById(cid);
+    el.textContent = `${n} / ${max}`;
+    el.className = 'char-count' + (n >= max ? ' over' : n > max * 0.88 ? ' warn' : '');
+  }
+
+  /* ─── Chip filter ─── */
+  function setChip(el, cat) {
+    filterCat = cat;
+    document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c === el));
+    render();
+  }
+
+  /* ─── Submit ─── */
+  function submitPost() {
+    const title  = document.getElementById('f-title').value.trim();
+    const author = document.getElementById('f-author').value.trim() || 'なまえなし';
+    const cat    = document.getElementById('f-cat').value;
+    const body   = document.getElementById('f-body').value.trim();
+
+    if (!title) return toast('タイトルを入れてね ✦', 'err');
+    if (!body)  return toast('内容を書いてみて 🌸', 'err');
+
+    posts.unshift({ id: uid(), title, author, cat, body, at: new Date().toISOString(), editedAt: null });
+    save(); render();
+
+    document.getElementById('f-title').value = '';
+    document.getElementById('f-body').value  = '';
+    document.getElementById('cc-title').textContent = '0 / 100';
+    document.getElementById('cc-body').textContent  = '0 / 2000';
+
+    toast('投稿したよ ✦', 'ok');
+  }
+
+  /* ─── Edit ─── */
+  function openEdit(id) {
+    const p = posts.find(x => x.id === id);
+    if (!p) return;
+    editId = id;
+    document.getElementById('e-title').value  = p.title;
+    document.getElementById('e-author').value = p.author;
+    document.getElementById('e-cat').value    = p.cat;
+    document.getElementById('e-body').value   = p.body;
+    document.getElementById('ov-edit').classList.add('open');
+  }
+  function saveEdit() {
+    const p = posts.find(x => x.id === editId);
+    if (!p) return;
+    const title = document.getElementById('e-title').value.trim();
+    const body  = document.getElementById('e-body').value.trim();
+    if (!title) return toast('タイトルを入れてね ✦', 'err');
+    if (!body)  return toast('内容を書いてみて 🌸', 'err');
+    p.title    = title;
+    p.author   = document.getElementById('e-author').value.trim() || 'なまえなし';
+    p.cat      = document.getElementById('e-cat').value;
+    p.body     = body;
+    p.editedAt = new Date().toISOString();
+    save(); render(); closeAll();
+    toast('編集したよ ✦', 'ok');
+  }
+
+  /* ─── Delete ─── */
+  function openDel(id) {
+    delId = id;
+    document.getElementById('ov-del').classList.add('open');
+  }
+  function execDelete() {
+    posts = posts.filter(p => p.id !== delId);
+    save(); render(); closeAll();
+    toast('消えたよ 🌸', 'ok');
+  }
+
+  /* ─── Modals ─── */
+  function closeAll() {
+    document.querySelectorAll('.overlay').forEach(o => o.classList.remove('open'));
+    editId = delId = null;
+  }
+  document.querySelectorAll('.overlay').forEach(ov => {
+    ov.addEventListener('click', e => { if (e.target === ov) closeAll(); });
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+
+  /* ─── Render ─── */
+  function render() {
+    const kw  = document.getElementById('search').value.trim().toLowerCase();
+
+    const list = posts.filter(p => {
+      if (filterCat && p.cat !== filterCat) return false;
+      if (kw && !p.title.toLowerCase().includes(kw) &&
+                !p.body.toLowerCase().includes(kw) &&
+                !p.author.toLowerCase().includes(kw)) return false;
+      return true;
+    });
+
+    document.getElementById('post-count').textContent = list.length;
+    const el = document.getElementById('post-list');
+
+    if (!list.length) {
+      el.innerHTML = `
+        <div class="empty">
+          <div class="e-art">${posts.length ? '🔍' : '🌸'}</div>
+          <p>${posts.length
+            ? 'そのキーワードでは見つからなかった…<br>別のことばで探してみてね'
+            : 'まだなにも投稿がないよ！<br>最初の一言を書いてみよう 🌸'}</p>
+        </div>`;
+      return;
+    }
+
+    el.innerHTML = list.map(p => `
+      <div class="card card-${esc(p.cat)}">
+        <div class="card-head">
+          <div class="card-left">
+            <div class="card-title-row">
+              <span class="card-title">${esc(p.title)}</span>
+              <span class="cat-pill pill-${esc(p.cat)}">${esc(p.cat)}</span>
+            </div>
+            <div class="card-meta">
+              <span class="author">✦ ${esc(p.author)}</span>
+              <span>${fmt(p.at)}</span>
+              ${p.editedAt ? `<span class="edited">（編集済み）</span>` : ''}
+            </div>
+          </div>
+          <div class="card-actions">
+            <button class="btn-tiny btn-edit-t" onclick="openEdit('${p.id}')">編集</button>
+            <button class="btn-tiny btn-del-t"  onclick="openDel('${p.id}')">削除</button>
+          </div>
+        </div>
+        <div class="card-body">${esc(p.body)}</div>
+      </div>
+    `).join('');
+  }
+
+  /* ─── Toast ─── */
+  let toastTm;
+  function toast(msg, type) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = `show ${type}`;
+    clearTimeout(toastTm);
+    toastTm = setTimeout(() => { el.className = type; }, 2400);
+  }
+
+  /* ─── Init ─── */
+  load();
+  render();
+</script>
+</body>
+</html>
